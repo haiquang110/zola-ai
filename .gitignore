@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Bí mật & dữ liệu phiên - KHÔNG commit
+.env
+.env.*
+!.env.example
+storage/
+!storage/.gitkeep
+cookies.json
+qr.png
+
+logs/
+!logs/.gitkeep
+*.log
+coverage/
+.vite/

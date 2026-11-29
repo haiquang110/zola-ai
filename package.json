@@ -1,0 +1,28 @@
+{
+  "name": "quang-zalo-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QUANG ZALO AI V1 - Zalo AI Assistant với Dashboard quản trị",
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/server",
+    "apps/dashboard"
+  ],
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "setup:env": "node scripts/setup-env.mjs",
+    "build:shared": "npm run build -w @qza/shared",
+    "build:server": "npm run build -w @qza/server",
+    "build:dashboard": "npm run build -w @qza/dashboard",
+    "build": "npm run build:shared && npm run build:server && npm run build:dashboard",
+    "typecheck": "npm run build:shared && npm run typecheck -w @qza/server && npm run typecheck -w @qza/dashboard",
+    "dev:server": "npm run dev -w @qza/server",
+    "dev:dashboard": "npm run dev -w @qza/dashboard",
+    "start": "node apps/server/dist/main.js",
+    "test": "npm run build:shared && npm run test -w @qza/server",
+    "check:mongo": "node scripts/check-mongo.mjs"
+  }
+}
