@@ -28,7 +28,7 @@ Trợ lý AI và bộ quản trị cho Zalo, kèm Dashboard tiếng Việt. Ch�
 | **Chat realtime** | Giao diện 3 cột kiểu Zalo PC (Socket.IO). Gửi tin, ảnh, tệp, trả lời (quote), thả cảm xúc. Xem **ảnh, sticker, GIF, video, ghi âm**. Ảnh/video gửi dạng *file* được tự chuyển thành **ảnh xem trước** (ffmpeg), file gốc không lưu lại. Thông báo tin mới (toast, âm báo, thông báo Windows), badge tin chưa xem. |
 | **AI** | Google **Gemini** (mặc định), OpenAI, OpenRouter, LM Studio, Custom (OpenAI-compatible). Có streaming, timeout, retry, circuit breaker, fallback tối đa 3 provider. Báo động khi Gemini hết quota. |
 | **BOT Access Control** | MASTER BOT, quyền theo tài khoản / nhóm / cá nhân, whitelist/blacklist, lịch hoạt động, HUMAN TAKEOVER (từ 30 giây), Emergency Stop. **Mọi cuộc trò chuyện mới đều TẮT.** |
-| **Chế độ phản hồi** | OFF, SUGGEST, APPROVAL, AUTO, MENTION, KEYWORD, MANUAL. Lệnh nhóm `/ai`, `/ask`, `/summary`, `/help`. |
+| **Chế độ phản hồi** | OFF, SUGGEST, APPROVAL, AUTO, MENTION, KEYWORD, MANUAL. Lệnh nhóm `/ai`, `/ask`, `/summary`, `/help`. Trong nhóm, BOT **tag (@) người hỏi** khi trả lời. |
 | **AI nâng cao** | Persona, Knowledge Base (TXT/MD/JSON/FAQ/PDF), AI Memory (theo từng khách, rolling summary). |
 | **Tự động hóa** | Trigger (tin mới, từ khóa, liên hệ, nhóm, ngoài giờ, cần hỗ trợ) → hành động (trả lời mẫu, AI, hàng duyệt, tag, ghi chú, báo admin, đổi chế độ, tạm dừng, **thả cảm xúc ⚡**). |
 | **Group Guardian** | Quản trị nhóm: chống spam, chặn link/quảng cáo, lọc chửi tục, ảnh nhạy cảm, chỉ văn bản, phát hiện thu hồi, duyệt thành viên, chào/tạm biệt, bảo vệ tên/ảnh nhóm, kick/ban, quản lý phó nhóm, khóa chat, link nhóm, ghi chú/bình chọn/nhắc hẹn, Tag All, hẹn giờ thông báo, lịch sử vi phạm, thống kê. Mỗi chức năng có chế độ **TẮT / THỦ CÔNG / TỰ ĐỘNG**. |
@@ -64,7 +64,7 @@ Dashboard mặc định chạy ở `http://localhost:3000` (đổi `PORT` trong 
 | `MONGODB_URI` | Chuỗi kết nối MongoDB | `mongodb://127.0.0.1:27017/quang_zalo_ai` |
 | `ENCRYPTION_KEY`, `JWT_SECRET` | Do `npm run setup:env` sinh. **Không đổi** sau khi đã dùng | — |
 | `GEMINI_API_KEY` | Nếu có và DB chưa có provider: tự tạo provider "Google Gemini" (key được mã hóa) | trống |
-| `GEMINI_MODEL` | Model mặc định | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Model mặc định | `gemini-3.5-flash-lite` |
 | `FFMPEG_PATH` | Đường dẫn ffmpeg (để `ffmpeg` nếu đã có trong PATH) | `ffmpeg` |
 | `OPEN_BROWSER` | Tự mở trình duyệt khi start | `true` |
 | `LOG_LEVEL`, `LOG_DIR`, `STORAGE_DIR` | Log & thư mục dữ liệu | `info`, `./logs`, `./storage` |

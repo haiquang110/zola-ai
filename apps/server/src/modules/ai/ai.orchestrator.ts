@@ -137,6 +137,8 @@ async function deliver(conv: ConversationDoc, mode: AiMode, r: ReplyResult, sour
       origin: "ai",
       sentBy: "ai",
       replyToSenderId: senderId,
+      // nhóm: tag người hỏi để biết BOT đang trả lời ai
+      tagUserId: senderId,
       aiMeta: { providerId: r.providerId, model: r.model, latencyMs: r.latencyMs, sources: r.sources },
     });
   } catch (e) {

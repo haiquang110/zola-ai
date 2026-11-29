@@ -99,7 +99,7 @@ function ProviderDialog({ initial, onClose }: { initial: Provider | null; onClos
           </Field>
         )}
         <Field label="Model mặc định">
-          <Input value={f.defaultModel} onChange={(e) => set("defaultModel", e.target.value)} list="pv-models" placeholder={f.type === "gemini" ? "gemini-2.5-flash" : ""} />
+          <Input value={f.defaultModel} onChange={(e) => set("defaultModel", e.target.value)} list="pv-models" placeholder={f.type === "gemini" ? "gemini-3.5-flash-lite" : ""} />
           <datalist id="pv-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
         </Field>
         {testMsg && <p className="rounded bg-muted p-2 text-xs">{testMsg}</p>}

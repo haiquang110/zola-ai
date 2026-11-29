@@ -94,7 +94,7 @@ export class GeminiProvider extends BaseProvider {
    * Trả về JSON do model sinh ra (đã parse), hoặc ném lỗi.
    */
   async classifyImage(imageBase64: string, mimeType: string, prompt: string, model?: string): Promise<Record<string, unknown>> {
-    const m = model || this.cfg.defaultModel || "gemini-2.5-flash";
+    const m = model || this.cfg.defaultModel || "gemini-3.5-flash-lite";
     const res = await fetch(`${this.cfg.baseUrl}/models/${encodeURIComponent(m)}:generateContent`, {
       method: "POST",
       headers: this.headers(this.authHeaders()),

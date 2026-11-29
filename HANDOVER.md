@@ -90,7 +90,7 @@ Deliver: SUGGEST → gợi ý │ APPROVAL / nhạy cảm → hàng chờ duyệ
 
 ## 9. Cấu hình AI
 
-- **Google Gemini (mặc định)**: lấy API key tại aistudio.google.com/apikey, đặt `GEMINI_API_KEY=` (và `GEMINI_MODEL`, mặc định `gemini-2.5-flash`) trong `.env`. Lần khởi động đầu khi DB chưa có provider, hệ thống tự tạo provider "Google Gemini" (key mã hóa). Vào **Cài đặt AI** → **Test** để kiểm tra. Ollama đã bị gỡ bỏ; provider Ollama cũ trong DB sẽ tự bị xóa khi khởi động.
+- **Google Gemini (mặc định)**: lấy API key tại aistudio.google.com/apikey, đặt `GEMINI_API_KEY=` (và `GEMINI_MODEL`, mặc định `gemini-3.5-flash-lite`) trong `.env`. Lần khởi động đầu khi DB chưa có provider, hệ thống tự tạo provider "Google Gemini" (key mã hóa). Vào **Cài đặt AI** → **Test** để kiểm tra. Ollama đã bị gỡ bỏ; provider Ollama cũ trong DB sẽ tự bị xóa khi khởi động.
 - **Gemini / OpenAI / OpenRouter**: cần API key hợp lệ. Bản web miễn phí (ChatGPT Free, Gemini app) **không** có API tương ứng.
 - **LM Studio**: bật Local Server (`http://127.0.0.1:1234/v1`).
 - **Custom**: bất kỳ endpoint nào tương thích OpenAI `/chat/completions`.

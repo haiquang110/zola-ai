@@ -33,7 +33,7 @@ const schema = z.object({
   OPEN_BROWSER: bool(true),
   /** Nếu có và DB chưa có provider: tự tạo provider Gemini mặc định */
   GEMINI_API_KEY: z.string().optional().default(""),
-  GEMINI_MODEL: z.string().optional().default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().optional().default("gemini-3.5-flash-lite"),
   /** ffmpeg dùng để chuyển file ảnh/video thành ảnh xem trước */
   FFMPEG_PATH: z.string().optional().default("ffmpeg"),
 });

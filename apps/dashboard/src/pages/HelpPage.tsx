@@ -79,6 +79,7 @@ export default function HelpPage() {
             ["APPROVAL", "AI soạn sẵn, chờ bạn duyệt ở 'Phản hồi chờ duyệt' rồi mới gửi."],
             ["SUGGEST", "Không gửi – chỉ hiện gợi ý trong khung chat để bạn bấm gửi."],
             ["Lệnh nhóm", "/ai <câu hỏi>, /ask, /summary, /help. /ai pause | resume chỉ trưởng/phó nhóm."],
+            ["Tag", "Trong nhóm, câu trả lời của BOT bắt đầu bằng @Tên người hỏi để biết đang trả lời ai."],
             ["HUMAN TAKEOVER", "Bạn tự nhắn (điện thoại, PC hoặc dashboard) => BOT tạm dừng ở cuộc trò chuyện đó (mặc định 30 giây, đổi ở BOT Control)."],
           ]}
         />

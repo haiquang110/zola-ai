@@ -323,6 +323,16 @@ export interface SendOptions {
   replyToSenderId?: string;
   /** Tag thành viên (chỉ nhóm). uid "-1" = @All */
   mentions?: { pos: number; uid: string; len: number }[];
+  /** Nhóm: thêm "@Tên" của người này vào đầu tin (BOT trả lời ai thì tag người đó) */
+  tagUserId?: string;
+}
+
+/** Tên hiển thị của thành viên trong nhóm: lấy từ tin gần nhất của họ, rồi danh bạ */
+async function memberName(conv: ConversationDoc, uid: string): Promise<string> {
+  const m = await Message.findOne({ conversationId: conv._id, senderId: uid, senderName: { $nin: [null, ""] } }).sort({ timestamp: -1 }).select("senderName").lean();
+  if (m?.senderName) return m.senderName;
+  const c = await Contact.findOne({ accountId: conv.accountId, zaloUid: uid }).select("displayName").lean();
+  return c?.displayName || "bạn";
 }
 
 export class BotBlockedError extends HttpError {
@@ -349,6 +359,17 @@ export async function sendToConversation(o: SendOptions): Promise<MessageDTO[]> 
     }
   }
   checkSendRate(accountId);
+
+  // Tag người được trả lời (chỉ nhóm, không tag chính mình, không áp dụng khi gửi file)
+  if (o.tagUserId && conv.kind === "group" && o.tagUserId !== session.ownUid && !o.filePaths?.length && o.text) {
+    const label = `@${(await memberName(conv, o.tagUserId)).replace(/\s+/g, " ").trim()}`;
+    const prefix = `${label} `;
+    o = {
+      ...o,
+      text: prefix + o.text,
+      mentions: [{ pos: 0, uid: o.tagUserId, len: label.length }, ...(o.mentions ?? []).map((m) => ({ ...m, pos: m.pos + prefix.length }))],
+    };
+  }
 
   let quoteRaw: TMessage | null = null;
   let quoteInfo: { msgId?: string; text?: string; senderName?: string } | undefined;

@@ -1,6 +1,6 @@
 import type { ApprovalDTO, ApprovalKind } from "@qza/shared";
 import { Types } from "mongoose";
-import { ApprovalRequest, Conversation, type ApprovalDoc } from "../../database/models.js";
+import { ApprovalRequest, Conversation, Message, type ApprovalDoc } from "../../database/models.js";
 import { badRequest, errMsg, notFound } from "../../utils/errors.js";
 import { bus } from "../../utils/eventBus.js";
 import { sendToConversation } from "../chat/chat.service.js";
@@ -62,9 +62,13 @@ export async function approve(id: string, user: { username: string }, editedText
   if (!a) throw notFound("Yêu cầu không tồn tại hoặc đã được xử lý");
   if (!a.draft.trim()) throw badRequest("Nội dung trống");
   try {
+    // nhóm: tag người hỏi (người gửi tin gốc gần nhất được duyệt trả lời)
+    const srcIds = (a.sourceMessageIds ?? []).filter((x) => Types.ObjectId.isValid(x));
+    const src = srcIds.length ? await Message.findOne({ _id: { $in: srcIds }, direction: "in" }).sort({ timestamp: -1 }).select("senderId").lean() : null;
     const sent = await sendToConversation({
       conversationId: String(a.conversationId),
       text: a.draft,
+      tagUserId: src?.senderId,
       origin: "ai",
       sentBy: user.username,
       humanApproved: true,

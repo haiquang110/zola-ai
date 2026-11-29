@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-11-29 (cập nhật)
+- BOT trả lời trong **nhóm** sẽ **tag (@) người hỏi** ở đầu câu trả lời (mention thật của Zalo) – cả khi AI tự gửi (AUTO) lẫn khi quản trị viên duyệt (APPROVAL). Tin cá nhân không tag.
+- Model AI mặc định: **gemini-3.5-flash-lite** (`GEMINI_MODEL`).
+
 ## 2026-11-29
 
 ### Group Guardian (mới) – menu "Group Guardian", API `/api/guardian`

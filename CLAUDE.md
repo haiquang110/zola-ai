@@ -68,6 +68,7 @@ Máy dev hiện tại: cổng 3000 bị project khác chiếm, nên `.env` dùng
 - `updateGroupSettings` của zca-js ghi đè TOÀN BỘ cài đặt nhóm => luôn trộn với `groupInfo().setting` hiện tại trước khi gọi.
 - zca-js "exports" chỉ có "." => không `require.resolve("zca-js/package.json")`; dò ngược từ entry chính.
 - Giới hạn trả lời tự động (`autoReply.*`, policy `maxRepliesPerHour`): 0 = không giới hạn (mặc định). Hết quota Gemini (HTTP 429) => `quotaAlert` báo quản trị viên (1 lần/10 phút). `checkSendRate` 30 tin/phút/tài khoản vẫn giữ để chống Zalo khóa tài khoản.
+- Tag người hỏi: `sendToConversation({ tagUserId })` – chỉ nhóm, không tag tài khoản BOT, không áp dụng khi gửi file; thêm `@Tên ` vào đầu và dời `pos` các mention khác. Tên lấy từ tin gần nhất của người đó trong nhóm, rồi danh bạ. AI (`deliver`) truyền `senderId`; duyệt (approvals) lấy người gửi tin gốc từ `sourceMessageIds`.
 - `os.loadavg()` luôn trả 0 trên Windows, nên CPU được tự lấy mẫu (`recovery/health.ts`).
 - Query `$or: []` rỗng gây lỗi MongoDB. Phải kiểm tra mảng rỗng trước.
 
