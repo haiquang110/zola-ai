@@ -140,6 +140,7 @@ interface Settings {
   workingHours: { start: string; end: string; days: number[] };
   syncContactsOnLogin: boolean;
   groupReplyStyle: "tag" | "quote" | "both" | "none";
+  autoSendFlagged: boolean;
 }
 
 export function SettingsForm({ fields }: { fields: (keyof Settings)[] }) {
@@ -213,6 +214,17 @@ export function SettingsForm({ fields }: { fields: (keyof Settings)[] }) {
         <Field label="Từ khóa nhạy cảm (chuyển quản trị viên, không tự gửi)">
           <ListInput value={f.sensitiveKeywords} onChange={(v) => setF({ ...f, sensitiveKeywords: v })} />
         </Field>
+      )}
+      {fields.includes("autoSendFlagged") && (
+        <label className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
+          <span>
+            Chế độ AUTO: trả lời luôn, không cần duyệt
+            <span className="block text-xs text-muted-foreground">
+              Tin AI báo "cần người hỗ trợ" hoặc chứa từ khóa nhạy cảm vẫn được gửi ngay, chỉ đánh dấu cần chú ý + thông báo. Tắt = giữ lại chờ duyệt.
+            </span>
+          </span>
+          <Switch checked={f.autoSendFlagged} onCheckedChange={(v) => setF({ ...f, autoSendFlagged: v })} />
+        </label>
       )}
       {fields.includes("redactSensitive") && (
         <label className="flex items-center justify-between rounded-md border p-3 text-sm">
@@ -323,7 +335,7 @@ export default function AiSettingsPage() {
           <CardTitle>Tham số AI</CardTitle>
         </CardHeader>
         <CardContent>
-          <SettingsForm fields={["debounceMs", "contextMessages", "maxReplyChars", "summaryEvery", "defaultPersonaId", "groupReplyStyle", "autoReply", "sensitiveKeywords", "redactSensitive", "approvalExpireHours"]} />
+          <SettingsForm fields={["debounceMs", "contextMessages", "maxReplyChars", "summaryEvery", "defaultPersonaId", "groupReplyStyle", "autoReply", "sensitiveKeywords", "autoSendFlagged", "redactSensitive", "approvalExpireHours"]} />
         </CardContent>
       </Card>
       {edit && <ProviderDialog initial={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}

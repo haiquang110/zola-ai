@@ -49,6 +49,8 @@ export const settingsSchema = z.object({
   syncContactsOnLogin: z.boolean().default(true),
   /** Nhóm: cách BOT trả lời người hỏi – tag @tên, trả lời (quote) đúng tin nhắn, cả hai, hoặc không */
   groupReplyStyle: z.enum(["tag", "quote", "both", "none"]).default("both"),
+  /** Chế độ AUTO: tin AI có dấu hiệu cần hỗ trợ / từ khóa nhạy cảm vẫn gửi luôn (chỉ báo quản trị viên), không chờ duyệt */
+  autoSendFlagged: z.boolean().default(true),
 });
 export type SystemSettings = z.infer<typeof settingsSchema>;
 

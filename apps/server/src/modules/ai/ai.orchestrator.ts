@@ -120,15 +120,18 @@ async function deliver(conv: ConversationDoc, mode: AiMode, r: ReplyResult, sour
     model: r.model,
   };
   const reason = extraReason ?? (r.handoff ? r.handoffReason : undefined);
+  const settings = await getSettings();
   if (reason) {
     await Conversation.updateOne({ _id: convId }, { $set: { needsAttention: true } });
     notify("warning", "Cần hỗ trợ", `${conv.name || conv.threadId}: ${reason}`, convId);
-    const settings = await getSettings();
     void runAutomation({ trigger: "needs_support", conv, mode, settings, contact: conv.contactId ? await Contact.findById(conv.contactId).lean() : null });
     await emitConversation(convId);
   }
   if (mode === "SUGGEST") return void (await createApproval({ ...base, kind: "suggestion", reason }));
-  if (mode === "APPROVAL" || reason) return void (await createApproval({ ...base, kind: "approval", reason }));
+  // AUTO + autoSendFlagged: tin bị gắn cờ vẫn gửi luôn (đã báo quản trị viên ở trên).
+  // Ngoại lệ an toàn: AI trả rỗng / rò rỉ hướng dẫn hệ thống (text rỗng) => luôn chờ duyệt.
+  const holdFlagged = !!reason && (!settings.autoSendFlagged || !r.text.trim());
+  if (mode === "APPROVAL" || holdFlagged) return void (await createApproval({ ...base, kind: "approval", reason }));
 
   // tin gốc gần nhất của người hỏi (để quote/trả lời đúng tin đó trong nhóm)
   const validIds = sourceMessageIds.filter((x) => Types.ObjectId.isValid(x));

@@ -69,6 +69,7 @@ Máy dev hiện tại: cổng 3000 bị project khác chiếm, nên `.env` dùng
 - zca-js "exports" chỉ có "." => không `require.resolve("zca-js/package.json")`; dò ngược từ entry chính.
 - Giới hạn trả lời tự động (`autoReply.*`, policy `maxRepliesPerHour`): 0 = không giới hạn (mặc định). Hết quota Gemini (HTTP 429) => `quotaAlert` báo quản trị viên (1 lần/10 phút). `checkSendRate` 30 tin/phút/tài khoản vẫn giữ để chống Zalo khóa tài khoản.
 - Tag người hỏi: `sendToConversation({ tagUserId })` – chỉ nhóm, không tag tài khoản BOT, không áp dụng khi gửi file; thêm `@Tên ` vào đầu và dời `pos` các mention khác. Tên lấy từ tin gần nhất của người đó trong nhóm, rồi danh bạ. AI (`deliver`) truyền `senderId`; duyệt (approvals) lấy người gửi tin gốc từ `sourceMessageIds`. Cài đặt `groupReplyStyle` (tag/quote/both/none, mặc định both) quyết định tag và/hoặc quote tin gốc (`replyToMessageId`). Luôn `stripLeadingTags` để bỏ "@Tên" AI tự viết (AI bắt chước tiền tố tag trong lịch sử => tag lặp "@A @A @A"); `ai.engine` cũng bỏ tiền tố này khỏi tin BOT trong lịch sử.
+- Chế độ AUTO + cài đặt `autoSendFlagged` (mặc định bật): tin AI có `[[HANDOFF]]` hoặc khớp từ khóa nhạy cảm vẫn **gửi luôn** (chỉ `needsAttention` + thông báo), không vào hàng duyệt. Text rỗng/rò rỉ canary vẫn luôn chờ duyệt. `containsKeyword` so chuỗi con sau khi bỏ dấu nên "kiện" khớp cả "sự kiện".
 - `os.loadavg()` luôn trả 0 trên Windows, nên CPU được tự lấy mẫu (`recovery/health.ts`).
 - Query `$or: []` rỗng gây lỗi MongoDB. Phải kiểm tra mảng rỗng trước.
 
