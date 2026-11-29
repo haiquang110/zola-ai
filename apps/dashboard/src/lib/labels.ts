@@ -62,4 +62,7 @@ export const PROVIDER_LABEL: Record<string, string> = {
   openrouter: "OpenRouter",
   lmstudio: "LM Studio (local)",
   custom: "Custom (OpenAI-compatible)",
+  codex_cli: "Codex CLI (OpenAI)",
+  copilot_cli: "GitHub Copilot CLI",
+  claude_cli: "Claude Code CLI",
 };

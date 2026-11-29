@@ -1,6 +1,9 @@
 import type { AiMode, MessageDTO } from "@qza/shared";
+import crypto from "node:crypto";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { Types } from "mongoose";
-import { Contact, Conversation, ConversationSummary, Message, type ConversationDoc } from "../../database/models.js";
+import { AiUsageLog, Contact, Conversation, ConversationSummary, Message, type ConversationDoc } from "../../database/models.js";
 import { errMsg } from "../../utils/errors.js";
 import { bus, notify } from "../../utils/eventBus.js";
 import { logger } from "../../utils/logger.js";
@@ -14,6 +17,8 @@ import { rememberShortTerm, summarizeConversation } from "../memory/memory.servi
 import { getSettings } from "../system/settings.service.js";
 import { recordError } from "../system/audit.js";
 import { zaloManager } from "../zalo/zalo.manager.js";
+import { MEDIA_DIR } from "../media/media.service.js";
+import { getVisionProvider } from "./providers/registry.js";
 import { detectSensitive, generateReply, resolvePersona, type ReplyResult } from "./ai.engine.js";
 
 interface ScheduleOpts {
@@ -24,7 +29,7 @@ interface ScheduleOpts {
   focusText?: string;
   messageIds?: string[];
   senderId?: string;
-  purpose?: "reply" | "summary_command";
+  purpose?: "reply" | "summary_command" | "image";
 }
 
 /** Bộ gom tin nhắn liên tiếp theo cuộc trò chuyện */
@@ -70,8 +75,9 @@ function cancelDebounce(conversationId: string) {
 
 // ---------------- Lệnh nhóm ----------------
 const HELP_TEXT =
-  "Lệnh trợ lý AI:\n/ai <câu hỏi> – hỏi AI\n/ask <câu hỏi> – đặt câu hỏi\n/summary – tóm tắt nội dung gần đây\n/help – xem hướng dẫn";
-const COMMAND_RE = /^\/(ai|ask|summary|help)\b\s*([\s\S]*)$/i;
+  "Lệnh trợ lý AI:\n/ai <câu hỏi> – hỏi AI\n/ask <câu hỏi> – đặt câu hỏi\n/anh <mô tả> – tạo ảnh\n/summary – tóm tắt nội dung gần đây\n/help – xem hướng dẫn";
+export const COMMAND_RE = /^\/(ai|ask|summary|help|anh|ảnh|img|ve|vẽ)(?=\s|$)\s*([\s\S]*)$/i;
+export const IMAGE_CMDS = new Set(["anh", "ảnh", "img", "ve", "vẽ"]);
 
 /** Lệnh chỉ được xử lý khi BotPolicy cho phép người gửi. Không lệnh nào thay đổi prompt/API key/cấu hình server. */
 async function handleCommand(conv: ConversationDoc, m: MessageDTO, deliveryMode: AiMode): Promise<void> {
@@ -96,6 +102,15 @@ async function handleCommand(conv: ConversationDoc, m: MessageDTO, deliveryMode:
   }
   if (cmd === "help") {
     await deliver(conv, deliveryMode, { text: HELP_TEXT, handoff: false, sources: [], providerId: "", model: "", latencyMs: 0 }, m.text, [m.id], m.senderId);
+    return;
+  }
+  if (IMAGE_CMDS.has(cmd)) {
+    if (!(await getSettings()).imageGenEnabled) return;
+    if (!arg) {
+      await deliver(conv, deliveryMode, { text: "Gõ /anh <mô tả> để em tạo ảnh, ví dụ: /anh chú mèo cam ngủ trên sofa", handoff: false, sources: [], providerId: "", model: "", latencyMs: 0 }, m.text, [m.id], m.senderId);
+      return;
+    }
+    await scheduleAi(convId, { explicit: true, immediate: true, purpose: "image", focusText: arg.slice(0, 1000), messageIds: [m.id], senderId: m.senderId });
     return;
   }
   if (cmd === "summary") {
@@ -193,6 +208,8 @@ async function handleReplyJob(job: QueuedJob, signal: AbortSignal) {
     return;
   }
 
+  if (payload.purpose === "image") return handleImageJob(conv, mode, payload, ids, senderId, signal);
+
   const batchText = batch.map((b) => b.text).filter(Boolean).join("\n") || latest?.text || "";
   const settings = await getSettings();
   const persona = await resolvePersona(conv, settings, d.policy);
@@ -222,6 +239,54 @@ async function handleReplyJob(job: QueuedJob, signal: AbortSignal) {
   await logDecision(conv, { allowed: true }, "pre_send");
   if (d.policy?.memoryEnabled !== false) {
     void rememberShortTerm(String(conv.accountId), convId, `Khách hỏi gần nhất: ${normalizeVi(batchText).slice(0, 160)}`);
+  }
+}
+
+/** /anh <mô tả>: tạo ảnh bằng Gemini rồi gửi vào cuộc trò chuyện (chỉ chế độ AUTO; gửi vẫn qua decide() pre_send) */
+async function handleImageJob(conv: ConversationDoc, mode: AiMode, payload: ScheduleOpts, ids: string[], senderId: string | undefined, signal: AbortSignal) {
+  const settings = await getSettings();
+  const desc = payload.focusText;
+  if (!settings.imageGenEnabled || !desc) return;
+  if (mode !== "AUTO") {
+    logger.info({ conversationId: String(conv._id) }, "Bỏ qua tạo ảnh: cuộc trò chuyện không ở chế độ AUTO");
+    return;
+  }
+  const fail = async (detail: string) => {
+    await logDecision(conv, { allowed: false, reason: "AI_PROVIDER_ERROR", detail: detail.slice(0, 200) }, "pre_ai");
+    await deliver(conv, mode, { text: "Xin lỗi, em chưa tạo được ảnh lúc này ạ.", handoff: false, sources: [], providerId: "", model: "", latencyMs: 0 }, desc, ids, senderId);
+  };
+  const gemini = await getVisionProvider();
+  if (!gemini) return fail("Chưa có provider Gemini đang bật để tạo ảnh");
+  const started = Date.now();
+  const usage = (success: boolean, error?: string) =>
+    void AiUsageLog.create({ providerId: gemini.id, providerType: gemini.type, model: settings.imageModel, purpose: "image", accountId: String(conv.accountId), conversationId: String(conv._id), latencyMs: Date.now() - started, success, error }).catch(() => undefined);
+  let file = "";
+  try {
+    const prompt = `Tạo một bức ảnh theo mô tả sau. Không vẽ code, ảnh chụp màn hình code hay giao diện lập trình.\nMô tả: ${desc}`;
+    const img = await gemini.generateImage(prompt, settings.imageModel, signal);
+    usage(true);
+    await mkdir(MEDIA_DIR, { recursive: true });
+    const ext = /jpe?g/i.test(img.mimeType) ? "jpg" : img.mimeType.includes("webp") ? "webp" : "png";
+    file = path.join(MEDIA_DIR, `gen-${crypto.randomUUID()}.${ext}`);
+    await writeFile(file, img.data);
+    if (signal.aborted) return;
+    await sendToConversation({
+      conversationId: String(conv._id),
+      text: "",
+      filePaths: [file],
+      fileNames: [`anh-ai.${ext}`],
+      origin: "ai",
+      sentBy: "ai",
+      replyToSenderId: senderId,
+      aiMeta: { providerId: gemini.id, model: settings.imageModel, latencyMs: Date.now() - started, sources: [] },
+    });
+    await logDecision(conv, { allowed: true }, "pre_send");
+  } catch (e) {
+    if (e instanceof BotBlockedError || signal.aborted) return;
+    usage(false, errMsg(e).slice(0, 500));
+    await fail(errMsg(e));
+  } finally {
+    if (file) await rm(file, { force: true }).catch(() => undefined);
   }
 }
 

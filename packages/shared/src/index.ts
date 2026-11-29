@@ -30,8 +30,24 @@ export type MessageKind = "text" | "image" | "file" | "sticker" | "video" | "voi
 export const GROUP_REPLY_MODES = ["none", "mention", "keyword", "allowed_members", "rules"] as const;
 export type GroupReplyMode = (typeof GROUP_REPLY_MODES)[number];
 
-export const PROVIDER_TYPES = ["gemini", "openai", "openrouter", "lmstudio", "custom"] as const;
+export const PROVIDER_TYPES = ["gemini", "openai", "openrouter", "lmstudio", "custom", "codex_cli", "copilot_cli", "claude_cli"] as const;
 export type ProviderType = (typeof PROVIDER_TYPES)[number];
+export const CLI_PROVIDER_TYPES = ["codex_cli", "copilot_cli", "claude_cli"] as const;
+export type CliProviderType = (typeof CLI_PROVIDER_TYPES)[number];
+/** Model gợi ý – đánh dấu "nhẹ" để trả lời tin nhắn nhanh, tốn ít hạn mức */
+export const CLI_MODEL_PRESETS: Record<CliProviderType, { id: string; light?: boolean }[]> = {
+  claude_cli: [{ id: "haiku", light: true }, { id: "sonnet" }, { id: "opus" }],
+  codex_cli: [{ id: "gpt-6-luna", light: true }, { id: "gpt-5.6-luna", light: true }, { id: "gpt-6.2-sol" }, { id: "gpt-6.2-astra" }],
+  copilot_cli: [
+    { id: "claude-haiku-5.5", light: true },
+    { id: "gemini-3.8-flash", light: true },
+    { id: "mai-code-2-flash", light: true },
+    { id: "auto" },
+    { id: "gpt-6.2-sol" },
+    { id: "claude-sonnet-5.5" },
+  ],
+};
+
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "sent" | "failed" | "expired";
 export type ApprovalKind = "approval" | "suggestion";

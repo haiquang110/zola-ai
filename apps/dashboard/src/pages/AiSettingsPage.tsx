@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Bot, Pencil, Plus, Trash2, Zap } from "lucide-react";
-import { PROVIDER_TYPES, type ProviderType } from "@qza/shared";
+import { CLI_MODEL_PRESETS, CLI_PROVIDER_TYPES, PROVIDER_TYPES, type CliProviderType, type ProviderType } from "@qza/shared";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, ListInput, PageHeader, Select, Spinner, Switch } from "@/components/ui";
 import { api } from "@/services/api";
 import { PROVIDER_LABEL } from "@/lib/labels";
@@ -30,7 +30,11 @@ const DEFAULT_URL: Record<ProviderType, string> = {
   openrouter: "https://openrouter.ai/api/v1",
   lmstudio: "http://127.0.0.1:1234/v1",
   custom: "",
+  codex_cli: "",
+  copilot_cli: "",
+  claude_cli: "",
 };
+const isCli = (t: ProviderType): t is CliProviderType => (CLI_PROVIDER_TYPES as readonly string[]).includes(t);
 const empty = { name: "", type: "gemini" as ProviderType, baseUrl: DEFAULT_URL.gemini, apiKey: "", defaultModel: "", enabled: true, isDefault: false, priority: 100, timeoutMs: 90000, maxRetries: 1 };
 
 function ProviderDialog({ initial, onClose }: { initial: Provider | null; onClose(): void }) {
@@ -90,10 +94,17 @@ function ProviderDialog({ initial, onClose }: { initial: Provider | null; onClos
         <Field label="Tên hiển thị">
           <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="VD: Google Gemini" />
         </Field>
-        <Field label="Base URL" hint={f.type === "custom" ? "Endpoint OpenAI-compatible, VD http://host:port/v1" : undefined}>
-          <Input value={f.baseUrl} onChange={(e) => set("baseUrl", e.target.value)} />
-        </Field>
-        {f.type !== "lmstudio" && (
+        {isCli(f.type) ? (
+          <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
+            Dùng CLI đã cài và đăng nhập sẵn trên máy chạy server (không cần API key). BOT chạy CLI ở chế độ CHỈ TRẢ LỜI: tắt mọi công cụ (không chạy lệnh,
+            không đọc/sửa file, không tạo dự án), thư mục làm việc rỗng. Không tìm thấy CLI thì đặt đường dẫn trong .env (CODEX_CLI_PATH / COPILOT_CLI_PATH / CLAUDE_CLI_PATH).
+          </p>
+        ) : (
+          <Field label="Base URL" hint={f.type === "custom" ? "Endpoint OpenAI-compatible, VD http://host:port/v1" : undefined}>
+            <Input value={f.baseUrl} onChange={(e) => set("baseUrl", e.target.value)} />
+          </Field>
+        )}
+        {f.type !== "lmstudio" && !isCli(f.type) && (
           <Field label="API key" hint={initial?.hasApiKey ? `Đã lưu (${initial.apiKeyMasked}) – để trống nếu không đổi. Key được mã hóa AES-256-GCM.` : "Được mã hóa AES-256-GCM, không bao giờ trả về trình duyệt."}>
             <Input type="password" value={f.apiKey} onChange={(e) => set("apiKey", e.target.value)} autoComplete="off" />
           </Field>
@@ -101,6 +112,22 @@ function ProviderDialog({ initial, onClose }: { initial: Provider | null; onClos
         <Field label="Model mặc định">
           <Input value={f.defaultModel} onChange={(e) => set("defaultModel", e.target.value)} list="pv-models" placeholder={f.type === "gemini" ? "gemini-3.5-flash-lite" : ""} />
           <datalist id="pv-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
+          {isCli(f.type) && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {CLI_MODEL_PRESETS[f.type].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => set("defaultModel", m.id)}
+                  className={`rounded-full border px-2 py-0.5 text-xs ${f.defaultModel === m.id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                >
+                  {m.id}
+                  {m.light && " · nhẹ"}
+                </button>
+              ))}
+              <span className="self-center text-xs text-muted-foreground">Để trống = model mặc định của CLI. Chọn “nhẹ” để trả lời nhanh, ít tốn hạn mức.</span>
+            </div>
+          )}
         </Field>
         {testMsg && <p className="rounded bg-muted p-2 text-xs">{testMsg}</p>}
         <div className="grid grid-cols-3 gap-3">
@@ -141,6 +168,9 @@ interface Settings {
   syncContactsOnLogin: boolean;
   groupReplyStyle: "tag" | "quote" | "both" | "none";
   autoSendFlagged: boolean;
+  blockCode: boolean;
+  imageGenEnabled: boolean;
+  imageModel: string;
 }
 
 export function SettingsForm({ fields }: { fields: (keyof Settings)[] }) {
@@ -215,6 +245,34 @@ export function SettingsForm({ fields }: { fields: (keyof Settings)[] }) {
           <ListInput value={f.sensitiveKeywords} onChange={(v) => setF({ ...f, sensitiveKeywords: v })} />
         </Field>
       )}
+      {fields.includes("blockCode") && (
+        <label className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
+          <span>
+            Không viết code / không tạo dự án / không gửi code
+            <span className="block text-xs text-muted-foreground">Áp dụng cho mọi AI. Câu trả lời có code sẽ được thay bằng lời từ chối lịch sự.</span>
+          </span>
+          <Switch checked={f.blockCode} onCheckedChange={(v) => setF({ ...f, blockCode: v })} />
+        </label>
+      )}
+      {fields.includes("imageGenEnabled") && (
+        <div className="grid items-end gap-3 rounded-md border p-3 md:grid-cols-2">
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span>
+              Tạo ảnh bằng lệnh <code>/anh &lt;mô tả&gt;</code>
+              <span className="block text-xs text-muted-foreground">Dùng Gemini, chỉ gửi khi cuộc trò chuyện ở chế độ AUTO.</span>
+            </span>
+            <Switch checked={f.imageGenEnabled} onCheckedChange={(v) => setF({ ...f, imageGenEnabled: v })} />
+          </label>
+          <Field label="Model tạo ảnh" hint="Nhẹ: gemini-3.1-flash-lite-image · Đẹp hơn: gemini-3.1-flash-image, gemini-3-pro-image">
+            <Input value={f.imageModel} onChange={(e) => setF({ ...f, imageModel: e.target.value })} list="img-models" />
+            <datalist id="img-models">
+              {["gemini-3.1-flash-lite-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image", "gemini-3-pro-image"].map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+          </Field>
+        </div>
+      )}
       {fields.includes("autoSendFlagged") && (
         <label className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
           <span>
@@ -261,6 +319,14 @@ export default function AiSettingsPage() {
   const providers = useQuery({ queryKey: ["providers"], queryFn: () => api.get<{ items: Provider[] }>("/api/ai/providers") });
   const [edit, setEdit] = useState<Provider | null | "new">(null);
   const [testing, setTesting] = useState<string | null>(null);
+  const patchProvider = async (p: Provider, b: { enabled?: boolean; isDefault?: boolean }) => {
+    try {
+      await api.patch(`/api/ai/providers/${p.id}`, b);
+      void qc.invalidateQueries({ queryKey: ["providers"] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   const test = async (p: Provider) => {
     setTesting(p.id);
     try {
@@ -276,7 +342,7 @@ export default function AiSettingsPage() {
     <div className="space-y-6 p-4 lg:p-6">
       <PageHeader
         title="Cài đặt AI"
-        description="Gemini là provider chính: lấy API key tại aistudio.google.com/apikey. OpenAI/OpenRouter có thể thêm làm fallback."
+        description="Gemini là provider chính (API key tại aistudio.google.com/apikey). Có thể thêm OpenAI/OpenRouter hoặc Codex / Copilot / Claude CLI làm AI dự phòng."
         actions={
           isAdmin && (
             <Button onClick={() => setEdit("new")}>
@@ -288,7 +354,10 @@ export default function AiSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>AI Providers</CardTitle>
-          <CardDescription>Thứ tự dùng: provider mặc định → theo “ưu tiên” (fallback tối đa 3 provider). Concurrency AI = 1 để phù hợp máy cấu hình thấp.</CardDescription>
+          <CardDescription>
+            Thứ tự dùng: provider mặc định → theo “ưu tiên”. AI đang dùng lỗi / hết hạn mức / trả rỗng thì tự chuyển sang AI kế tiếp (tối đa 6), tất cả dùng CHUNG một
+            prompt (persona, bộ nhớ, kiến thức, lịch sử) nên khách không thấy khác biệt. Concurrency AI = 1.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {providers.isLoading && <Spinner />}
@@ -308,6 +377,16 @@ export default function AiSettingsPage() {
                   {p.baseUrl} · model: {p.defaultModel || "—"} · ưu tiên {p.priority} {p.hasApiKey && `· key ${p.apiKeyMasked}`}
                 </p>
               </div>
+              {isAdmin && (
+                <label className="flex items-center gap-2 text-xs" title="Bật/tắt provider này">
+                  <Switch checked={p.enabled} onCheckedChange={(v) => patchProvider(p, { enabled: v })} /> {p.enabled ? "Bật" : "Tắt"}
+                </label>
+              )}
+              {isAdmin && !p.isDefault && p.enabled && (
+                <Button size="sm" variant="ghost" onClick={() => patchProvider(p, { isDefault: true })}>
+                  Đặt mặc định
+                </Button>
+              )}
               <Button size="sm" variant="outline" onClick={() => test(p)} loading={testing === p.id}>
                 <Zap /> Test
               </Button>
@@ -335,7 +414,7 @@ export default function AiSettingsPage() {
           <CardTitle>Tham số AI</CardTitle>
         </CardHeader>
         <CardContent>
-          <SettingsForm fields={["debounceMs", "contextMessages", "maxReplyChars", "summaryEvery", "defaultPersonaId", "groupReplyStyle", "autoReply", "sensitiveKeywords", "autoSendFlagged", "redactSensitive", "approvalExpireHours"]} />
+          <SettingsForm fields={["debounceMs", "contextMessages", "maxReplyChars", "summaryEvery", "defaultPersonaId", "groupReplyStyle", "autoReply", "sensitiveKeywords", "autoSendFlagged", "blockCode", "imageGenEnabled", "imageModel", "redactSensitive", "approvalExpireHours"]} />
         </CardContent>
       </Card>
       {edit && <ProviderDialog initial={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}

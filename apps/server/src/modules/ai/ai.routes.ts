@@ -11,6 +11,7 @@ import { audit } from "../system/audit.js";
 import { getSettings, settingsSchema, updateSettings } from "../system/settings.service.js";
 import { HANDOFF_TOKEN, testPersonaPrompt, type PersonaLike } from "./ai.engine.js";
 import { pendingDebounces } from "./ai.orchestrator.js";
+import { isCliType } from "./providers/cli.js";
 import { createProvider, DEFAULT_BASE_URL, getProvider, invalidateProvider, providerChain } from "./providers/registry.js";
 
 export const aiRouter = Router();
@@ -115,7 +116,7 @@ aiRouter.post("/providers/:id/test", validate({ params: idParams }), async (req:
   if (!p) throw notFound("Provider không tồn tại hoặc đang tắt");
   const conn = await p.testConnection();
   let chat: { ok: boolean; message: string; latencyMs?: number; model?: string } | null = null;
-  if (conn.ok && p.defaultModel) {
+  if (conn.ok && (p.defaultModel || isCliType(p.type))) {
     try {
       const r = await p.chat({ messages: [{ role: "user", content: "Trả lời đúng một từ: OK" }], maxTokens: 20, temperature: 0 });
       chat = { ok: true, message: r.content.slice(0, 100), latencyMs: r.latencyMs, model: r.model };

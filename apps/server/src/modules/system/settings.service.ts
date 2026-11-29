@@ -51,6 +51,11 @@ export const settingsSchema = z.object({
   groupReplyStyle: z.enum(["tag", "quote", "both", "none"]).default("both"),
   /** Chế độ AUTO: tin AI có dấu hiệu cần hỗ trợ / từ khóa nhạy cảm vẫn gửi luôn (chỉ báo quản trị viên), không chờ duyệt */
   autoSendFlagged: z.boolean().default(true),
+  /** Không viết/gửi code, không tạo dự án (áp dụng mọi provider) */
+  blockCode: z.boolean().default(true),
+  /** Tạo ảnh bằng lệnh /anh <mô tả> (Gemini image model) */
+  imageGenEnabled: z.boolean().default(true),
+  imageModel: z.string().max(80).default("gemini-3.1-flash-lite-image"),
 });
 export type SystemSettings = z.infer<typeof settingsSchema>;
 

@@ -5,6 +5,7 @@ import { decrypt, encrypt } from "../../../utils/crypto.js";
 import { errMsg } from "../../../utils/errors.js";
 import { logger } from "../../../utils/logger.js";
 import { notify } from "../../../utils/eventBus.js";
+import { CliProvider } from "./cli.js";
 import { GeminiProvider } from "./gemini.js";
 import { OpenAICompatibleProvider } from "./openai.js";
 import { ProviderError, type AIProvider, type ChatRequest, type ChatResult, type ProviderConfig } from "./types.js";
@@ -20,6 +21,9 @@ export const DEFAULT_BASE_URL: Record<ProviderType, string> = {
   openrouter: "https://openrouter.ai/api/v1",
   lmstudio: "http://127.0.0.1:1234/v1",
   custom: "",
+  codex_cli: "",
+  copilot_cli: "",
+  claude_cli: "",
 };
 
 export function createProvider(cfg: ProviderConfig): AIProvider {
@@ -36,6 +40,10 @@ export function createProvider(cfg: ProviderConfig): AIProvider {
     case "custom":
       if (!c.baseUrl) throw new ProviderError("Custom provider cần Base URL");
       return new CustomProvider(c);
+    case "codex_cli":
+    case "copilot_cli":
+    case "claude_cli":
+      return new CliProvider(c);
   }
 }
 
@@ -126,6 +134,9 @@ function quotaAlert(name: string) {
   notify("error", "AI hết hạn mức", `${name} báo vượt giới hạn / hết quota (HTTP 429). BOT không trả lời được cho đến khi hạn mức được khôi phục hoặc thêm provider dự phòng trong Cài đặt AI.`);
 }
 
+/** Số provider tối đa thử lần lượt cho 1 câu trả lời */
+export const MAX_FALLBACK = 6;
+
 export interface GenerateOptions extends ChatRequest {
   purpose: string;
   accountId?: string;
@@ -141,13 +152,15 @@ export interface GenerateOptions extends ChatRequest {
 export async function generate(o: GenerateOptions): Promise<ChatResult & { providerId: string; providerType: string; isLocal: boolean }> {
   const chain = await providerChain(o.preferredProviderId);
   if (!chain.length) throw new ProviderError("Chưa cấu hình AI provider nào. Vào 'Cài đặt AI' để thêm Gemini API key (hoặc đặt GEMINI_API_KEY trong .env).");
-  const tries = o.fallback === false ? chain.slice(0, 1) : chain.slice(0, 3);
+  // Cùng 1 prompt (persona + memory + KB + lịch sử) cho mọi provider: AI này lỗi / hết hạn mức / trả rỗng => AI kế tiếp trả lời tiếp
+  const tries = o.fallback === false ? chain.slice(0, 1) : chain.slice(0, MAX_FALLBACK);
   let lastErr: unknown;
   for (const [i, p] of tries.entries()) {
     // model của Persona chỉ áp dụng cho provider đầu chuỗi (provider của Persona hoặc mặc định)
     const model = i === 0 && o.preferredModel && (!o.preferredProviderId || p.id === o.preferredProviderId) ? o.preferredModel : undefined;
     try {
       const r = await p.chat({ ...o, model });
+      if (!r.content.trim()) throw new ProviderError("AI trả về nội dung rỗng");
       void AiUsageLog.create({
         providerId: p.id,
         providerType: p.type,

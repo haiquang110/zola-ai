@@ -15,6 +15,23 @@ export class GeminiProvider extends BaseProvider {
     if (!cfg.apiKey) throw new ProviderError("Gemini cần API key");
   }
 
+  /** Tạo ảnh (model *-image). Trả về ảnh đầu tiên + chú thích (nếu có). */
+  async generateImage(prompt: string, model: string, signal?: AbortSignal): Promise<{ data: Buffer; mimeType: string; text: string }> {
+    const res = await fetch(`${this.cfg.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: this.headers(this.authHeaders()),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"] } }),
+      signal: timeoutSignal(Math.max(this.cfg.timeoutMs, 120_000), signal),
+    });
+    if (!res.ok) throw await readError(res);
+    const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; inlineData?: { mimeType?: string; data?: string } }[] }; finishReason?: string }[]; promptFeedback?: { blockReason?: string } };
+    if (j.promptFeedback?.blockReason) throw new ProviderError(`Gemini từ chối tạo ảnh: ${j.promptFeedback.blockReason}`);
+    const parts = j.candidates?.[0]?.content?.parts ?? [];
+    const img = parts.find((p) => p.inlineData?.data);
+    if (!img?.inlineData?.data) throw new ProviderError(`Model không trả về ảnh${j.candidates?.[0]?.finishReason ? ` (${j.candidates[0].finishReason})` : ""}`);
+    return { data: Buffer.from(img.inlineData.data, "base64"), mimeType: img.inlineData.mimeType ?? "image/png", text: parts.map((p) => p.text ?? "").join("").trim() };
+  }
+
   private authHeaders() {
     return { "x-goog-api-key": this.cfg.apiKey ?? "" };
   }

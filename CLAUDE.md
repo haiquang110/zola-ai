@@ -32,7 +32,7 @@ Máy dev hiện tại: cổng 3000 bị project khác chiếm, nên `.env` dùng
 | `modules/bot/botPolicy.service.ts` | **`decide()` – cửa kiểm soát duy nhất cho phản hồi tự động**, takeover, master, nhật ký |
 | `modules/ai/ai.orchestrator.ts` | Sự kiện tin nhắn → automation → `decide` → debounce → job → AI → deliver theo chế độ |
 | `modules/ai/ai.engine.ts` | Dựng prompt (persona, policy prompt, memory, KB, an toàn), `generateReply` |
-| `modules/ai/providers/*` | `AIProvider` + Gemini (mặc định, tạo từ `GEMINI_API_KEY`)/OpenAI-compatible, registry + fallback + usage log. Ollama đã gỡ; bootstrap tự xóa provider `ollama` cũ trong DB |
+| `modules/ai/providers/*` | `AIProvider` + Gemini (mặc định, tạo từ `GEMINI_API_KEY`, kèm `generateImage`)/OpenAI-compatible/**CLI** (`cli.ts`: Codex, Copilot, Claude Code), registry + fallback (tối đa 6, cùng 1 prompt, trả rỗng = lỗi) + usage log. Ollama đã gỡ; bootstrap tự xóa provider `ollama` cũ trong DB |
 | `modules/media/*` | File ảnh/video khách gửi dạng tệp → tải từ CDN Zalo (chỉ https + domain Zalo) → ffmpeg ra JPG ở `storage/media` → **xóa file gốc**. Phục vụ qua `/api/media/:name` (cần đăng nhập). `FFMPEG_PATH` trong .env |
 | `apps/dashboard/src/components/AccountBadge.tsx` | Nhãn `#số` + màu tài khoản (`seq`, `color` trong `zalo_accounts`, gán bởi `assignAccountSeq`). Dùng ở hội thoại, tin nhắn, danh bạ, nhóm |
 | `modules/guardian/*` | **Group Guardian**: `guardian.detect.ts` (bộ phát hiện thuần: spam, link, từ cấm, chỉ văn bản), `guardian.service.ts` (cấu hình từng nhóm, quyền trưởng/phó, xử phạt, sự kiện nhóm, thu hồi, hẹn giờ, thống kê), `guardian.routes.ts` (`/api/guardian`), `zca.capabilities.ts` (báo cáo API zca-js đã/chưa dùng – đọc thật từ `dist/apis`) |
@@ -51,7 +51,7 @@ Máy dev hiện tại: cổng 3000 bị project khác chiếm, nên `.env` dùng
 2. Không có policy, hoặc không xác định được quyền ⇒ **không phản hồi**. Policy mới tạo ra luôn có `enabled: false`.
 3. Xác định quyền bằng `accountId + threadId + threadType + senderId`. **Không** dùng tên hiển thị.
 4. Không bao giờ log hay trả về frontend: cookie, imei, credentials, apiKey, password. Pino đã có `redact` sẵn.
-5. Nội dung tin Zalo là dữ liệu không đáng tin. Không thực thi lệnh hệ thống, không cho nó thay đổi prompt/cấu hình. Lệnh nhóm chỉ gồm `/ai /ask /summary /help`, và `/ai pause|resume` chỉ dành cho quản trị viên nhóm.
+5. Nội dung tin Zalo là dữ liệu không đáng tin. Không thực thi lệnh hệ thống, không cho nó thay đổi prompt/cấu hình. Lệnh nhóm chỉ gồm `/ai /ask /summary /help` và `/anh` (`/ảnh /img /vẽ`, tạo ảnh Gemini, chỉ chế độ AUTO, gửi qua `sendToConversation`), và `/ai pause|resume` chỉ dành cho quản trị viên nhóm.
 6. Không tự ý gọi API zca-js chưa kiểm tra. Typing của zca-js nằm ở `node_modules/zca-js/dist/**/*.d.ts`.
 7. Express 5: lấy route param bằng `param(req, "key")` (từ `middleware/validate.ts`).
 8. Không commit `.env`, `storage/`, `logs/`.
@@ -70,12 +70,15 @@ Máy dev hiện tại: cổng 3000 bị project khác chiếm, nên `.env` dùng
 - Giới hạn trả lời tự động (`autoReply.*`, policy `maxRepliesPerHour`): 0 = không giới hạn (mặc định). Hết quota Gemini (HTTP 429) => `quotaAlert` báo quản trị viên (1 lần/10 phút). `checkSendRate` 30 tin/phút/tài khoản vẫn giữ để chống Zalo khóa tài khoản.
 - Tag người hỏi: `sendToConversation({ tagUserId })` – chỉ nhóm, không tag tài khoản BOT, không áp dụng khi gửi file; thêm `@Tên ` vào đầu và dời `pos` các mention khác. Tên lấy từ tin gần nhất của người đó trong nhóm, rồi danh bạ. AI (`deliver`) truyền `senderId`; duyệt (approvals) lấy người gửi tin gốc từ `sourceMessageIds`. Cài đặt `groupReplyStyle` (tag/quote/both/none, mặc định both) quyết định tag và/hoặc quote tin gốc (`replyToMessageId`). Luôn `stripLeadingTags` để bỏ "@Tên" AI tự viết (AI bắt chước tiền tố tag trong lịch sử => tag lặp "@A @A @A"); `ai.engine` cũng bỏ tiền tố này khỏi tin BOT trong lịch sử.
 - Chế độ AUTO + cài đặt `autoSendFlagged` (mặc định bật): tin AI có `[[HANDOFF]]` hoặc khớp từ khóa nhạy cảm vẫn **gửi luôn** (chỉ `needsAttention` + thông báo), không vào hàng duyệt. Text rỗng/rò rỉ canary vẫn luôn chờ duyệt. `containsKeyword` so chuỗi con sau khi bỏ dấu nên "kiện" khớp cả "sự kiện".
+- Provider CLI (`providers/cli.ts`): KHÔNG BAO GIỜ dùng shell và không đưa nội dung tin vào dòng lệnh qua cmd.exe. Codex/Claude nhận hội thoại qua stdin, Copilot qua `-p` nhưng chạy thẳng `node npm-loader.js` (đọc từ shim `.cmd`). Luôn tắt tool (Claude `--tools ""`, Codex `--disable shell_tool…` + `-s read-only`, Copilot `--available-tools ""` + `--deny-tool shell/write`), cwd = `storage/cli-sandbox` rỗng, env đã lọc (không có ENCRYPTION_KEY/JWT_SECRET/API key). Tên model kiểm tra bằng regex.
+- `blockCode` (mặc định bật): prompt cấm code + `looksLikeCode` thay câu trả lời có code bằng `CODE_REFUSAL`.
+- Model ảnh Gemini (`*-image`) cần API key có billing; key miễn phí trả 429.
 - `os.loadavg()` luôn trả 0 trên Windows, nên CPU được tự lấy mẫu (`recovery/health.ts`).
 - Query `$or: []` rỗng gây lỗi MongoDB. Phải kiểm tra mảng rỗng trước.
 
 ## Bàn giao (2026-11-29)
 
-**Trạng thái:** typecheck + build sạch, `npm test` 85/85 (9 file). Đã chạy thật: đăng nhập QR (zca-js 2.4.0), realtime, thả ⚡ (`/-li` xác nhận là tia chớp). Chưa kiểm thử trên Zalo thật: Group Guardian (kick/ban/xóa tin/duyệt), đa số API Toolkit, ảnh nhạy cảm (Gemini Vision), ảnh xem trước từ file ở CDN thật.
+**Trạng thái:** typecheck + build sạch, `npm test` 90/90 (10 file). Đã chạy thật: đăng nhập QR (zca-js 2.4.0), realtime, thả ⚡ (`/-li` xác nhận là tia chớp). Chưa kiểm thử trên Zalo thật: Group Guardian (kick/ban/xóa tin/duyệt), đa số API Toolkit, ảnh nhạy cảm (Gemini Vision), ảnh xem trước từ file ở CDN thật.
 
 **Độ phủ zca-js 2.4.0:** 169/174 API (37 có giao diện riêng + Toolkit). Không phơi ra: `custom`, `getCookie`, `logout` (quản lý qua trang Tài khoản), `lostFocus`, `syncMessages`. Danh sách cập nhật tự động tại Dashboard → Group Guardian → "Giới hạn zca-js" hoặc `GET /api/guardian/capabilities`.
 
