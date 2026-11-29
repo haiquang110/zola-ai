@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Types } from "mongoose";
 import { AiPersona, Contact, Conversation, CustomerNote, Message, ZaloAccount, type BotPolicyDoc, type ConversationDoc, type PersonaDoc } from "../../database/models.js";
 import { getPolicy, threadTypeOf } from "../bot/botPolicy.service.js";
-import { containsKeyword, estimateTokens, redactSensitive, truncate } from "../../utils/text.js";
+import { containsKeyword, estimateTokens, redactSensitive, stripLeadingTags, truncate } from "../../utils/text.js";
 import { searchKnowledge, type KbHit } from "../knowledge/knowledge.service.js";
 import { getContextMemories, getSummary } from "../memory/memory.service.js";
 import { getSettings, type SystemSettings } from "../system/settings.service.js";
@@ -141,7 +141,10 @@ ${policy.customSystemPrompt}`);
   }
   if (opts.extraInstruction) sys.push(opts.extraInstruction);
 
+  if (conv.kind === "group") sys.push("KHÔNG tự viết @tên ở đầu câu trả lời – hệ thống tự tag/trả lời đúng người hỏi.");
   const messages: ChatMessage[] = [{ role: "system", content: sys.join("\n\n") }];
+  // tin BOT trong nhóm đã có tiền tố "@Tên " khi gửi – bỏ đi để AI không bắt chước rồi bị tag lặp
+  const memberNames = conv.kind === "group" ? [...new Set(history.map((m) => m.senderName).filter((n): n is string => !!n))] : [];
   for (const m of history) {
     const body = m.text || (m.kind ? `[${m.kind}]` : "");
     if (!body) continue;
@@ -150,7 +153,7 @@ ${policy.customSystemPrompt}`);
       const who = conv.kind === "group" ? `${m.senderName || "Thành viên"}: ` : "";
       messages.push({ role: "user", content: `${who}${clean.text}` });
     } else {
-      messages.push({ role: "assistant", content: clean.text });
+      messages.push({ role: "assistant", content: memberNames.length ? stripLeadingTags(clean.text, memberNames) : clean.text });
     }
   }
   if (opts.focusText) {

@@ -47,6 +47,8 @@ export const settingsSchema = z.object({
   aiTimeoutMs: z.number().int().min(5000).max(300_000).default(90_000),
   /** Tự đồng bộ danh bạ/nhóm sau khi đăng nhập */
   syncContactsOnLogin: z.boolean().default(true),
+  /** Nhóm: cách BOT trả lời người hỏi – tag @tên, trả lời (quote) đúng tin nhắn, cả hai, hoặc không */
+  groupReplyStyle: z.enum(["tag", "quote", "both", "none"]).default("both"),
 });
 export type SystemSettings = z.infer<typeof settingsSchema>;
 

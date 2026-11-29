@@ -5,8 +5,9 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Contact, Conversation, Message, ZaloAccount } from "../apps/server/src/database/models.js";
 import { sendToConversation } from "../apps/server/src/modules/chat/chat.service.js";
-import { getSettings } from "../apps/server/src/modules/system/settings.service.js";
+import { getSettings, updateSettings } from "../apps/server/src/modules/system/settings.service.js";
 import { zaloManager } from "../apps/server/src/modules/zalo/zalo.manager.js";
+import { stripLeadingTags } from "../apps/server/src/utils/text.js";
 
 const URI = (process.env.MONGODB_URI ?? "").replace(/quang_zalo_ai_test$/, "quang_zalo_ai_test_tag");
 const OWN = "900000000000000001";
@@ -14,14 +15,14 @@ let accountId = "";
 let groupConv = "";
 let userConv = "";
 let seq = 1;
-const sent: { threadId: string; text: string; mentions?: { pos: number; uid: string; len: number }[] }[] = [];
+const sent: { threadId: string; text: string; quote?: unknown; mentions?: { pos: number; uid: string; len: number }[] }[] = [];
 const fake = {
   ownUid: OWN,
   displayName: "BOT",
   isOnline: true,
   requireApi: () => ({}),
-  async sendText(threadId: string, _kind: string, text: string, _q: unknown, mentions?: { pos: number; uid: string; len: number }[]) {
-    sent.push({ threadId, text, mentions });
+  async sendText(threadId: string, _kind: string, text: string, quote: unknown, mentions?: { pos: number; uid: string; len: number }[]) {
+    sent.push({ threadId, text, quote, mentions });
     return String(8_000_000 + seq++);
   },
 };
@@ -71,5 +72,30 @@ describe("BOT tag người hỏi khi trả lời", () => {
       ["Dạ", undefined],
       ["Dạ", undefined],
     ]);
+  });
+  it("AI tự viết @Tên (kể cả lặp lại) => chỉ còn 1 tag", async () => {
+    await sendToConversation({ conversationId: groupConv, text: "@Nguyễn Văn A @Nguyễn Văn A Dạ có ạ", origin: "manual", tagUserId: "111" });
+    expect(sent[0]!.text).toBe("@Nguyễn Văn A Dạ có ạ");
+  });
+  it("groupReplyStyle: both = tag + quote, quote = chỉ quote, none = không", async () => {
+    const src = await Message.create({ accountId, conversationId: groupConv, msgId: "m2", direction: "in", origin: "contact", senderId: "111", senderName: "Nguyễn Văn A", text: "hỏi", timestamp: new Date(), raw: { data: { msgId: "m2", uidFrom: "111" } } });
+    const opts = { conversationId: groupConv, text: "Dạ", origin: "manual" as const, tagUserId: "111", replyToMessageId: String(src._id) };
+    await updateSettings({ groupReplyStyle: "both" });
+    await sendToConversation(opts);
+    await updateSettings({ groupReplyStyle: "quote" });
+    await sendToConversation(opts);
+    await updateSettings({ groupReplyStyle: "none" });
+    await sendToConversation(opts);
+    await updateSettings({ groupReplyStyle: "both" });
+    expect(sent.map((s) => [s.text, !!s.quote])).toEqual([
+      ["@Nguyễn Văn A Dạ", true],
+      ["Dạ", true],
+      ["Dạ", false],
+    ]);
+  });
+  it("stripLeadingTags chỉ bỏ tên đã biết ở đầu tin", () => {
+    expect(stripLeadingTags("@A B @A B, chào", ["A B"])).toBe("chào");
+    expect(stripLeadingTags("chào @A B", ["A B"])).toBe("chào @A B");
+    expect(stripLeadingTags("@A B", ["A B"])).toBe("@A B");
   });
 });

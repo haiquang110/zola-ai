@@ -1,4 +1,5 @@
 import type { AiMode, MessageDTO } from "@qza/shared";
+import { Types } from "mongoose";
 import { Contact, Conversation, ConversationSummary, Message, type ConversationDoc } from "../../database/models.js";
 import { errMsg } from "../../utils/errors.js";
 import { bus, notify } from "../../utils/eventBus.js";
@@ -129,9 +130,15 @@ async function deliver(conv: ConversationDoc, mode: AiMode, r: ReplyResult, sour
   if (mode === "SUGGEST") return void (await createApproval({ ...base, kind: "suggestion", reason }));
   if (mode === "APPROVAL" || reason) return void (await createApproval({ ...base, kind: "approval", reason }));
 
+  // tin gốc gần nhất của người hỏi (để quote/trả lời đúng tin đó trong nhóm)
+  const validIds = sourceMessageIds.filter((x) => Types.ObjectId.isValid(x));
+  const replyTo = validIds.length
+    ? await Message.findOne({ _id: { $in: validIds }, direction: "in", ...(senderId ? { senderId } : {}) }).sort({ timestamp: -1 }).select("_id").lean()
+    : null;
   try {
     // sendToConversation kiểm tra BotPolicy lần cuối (stage pre_send)
     await sendToConversation({
+      replyToMessageId: replyTo ? String(replyTo._id) : undefined,
       conversationId: convId,
       text: r.text,
       origin: "ai",

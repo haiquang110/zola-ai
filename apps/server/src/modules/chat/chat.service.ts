@@ -6,9 +6,10 @@ import { sleep } from "../../utils/async.js";
 import { errMsg, HttpError, notFound } from "../../utils/errors.js";
 import { bus } from "../../utils/eventBus.js";
 import { logger } from "../../utils/logger.js";
-import { truncate } from "../../utils/text.js";
+import { stripLeadingTags, truncate } from "../../utils/text.js";
 import { decide, logDecision, policiesFor, toPolicyDTO } from "../bot/botPolicy.service.js";
 import { recordError } from "../system/audit.js";
+import { getSettings } from "../system/settings.service.js";
 import { zaloManager } from "../zalo/zalo.manager.js";
 import type { NormalizedIncoming } from "../zalo/zalo.normalize.js";
 import { removePreviews, schedulePreview } from "../media/media.service.js";
@@ -325,6 +326,8 @@ export interface SendOptions {
   mentions?: { pos: number; uid: string; len: number }[];
   /** Nhóm: thêm "@Tên" của người này vào đầu tin (BOT trả lời ai thì tag người đó) */
   tagUserId?: string;
+  /** Tin nhắn (Mongo _id) đang được trả lời: quote tin này nếu cài đặt groupReplyStyle là quote/both (chỉ nhóm) */
+  replyToMessageId?: string;
 }
 
 /** Tên hiển thị của thành viên trong nhóm: lấy từ tin gần nhất của họ, rồi danh bạ */
@@ -360,15 +363,25 @@ export async function sendToConversation(o: SendOptions): Promise<MessageDTO[]> 
   }
   checkSendRate(accountId);
 
-  // Tag người được trả lời (chỉ nhóm, không tag chính mình, không áp dụng khi gửi file)
-  if (o.tagUserId && conv.kind === "group" && o.tagUserId !== session.ownUid && !o.filePaths?.length && o.text) {
-    const label = `@${(await memberName(conv, o.tagUserId)).replace(/\s+/g, " ").trim()}`;
-    const prefix = `${label} `;
-    o = {
-      ...o,
-      text: prefix + o.text,
-      mentions: [{ pos: 0, uid: o.tagUserId, len: label.length }, ...(o.mentions ?? []).map((m) => ({ ...m, pos: m.pos + prefix.length }))],
-    };
+  // Trả lời người hỏi trong nhóm theo cài đặt groupReplyStyle (tag @tên / quote tin gốc / cả hai / không)
+  if (conv.kind === "group" && !o.filePaths?.length && o.text) {
+    const style = (await getSettings()).groupReplyStyle;
+    const tagUid = o.tagUserId;
+    if (tagUid && tagUid !== session.ownUid) {
+      const name = (await memberName(conv, tagUid)).replace(/\s+/g, " ").trim();
+      // bỏ "@Tên" mà AI tự viết (tránh "@A @A @A ...")
+      o = { ...o, text: stripLeadingTags(o.text, [name]) };
+      if (style === "tag" || style === "both") {
+        const label = `@${name}`;
+        const prefix = `${label} `;
+        o = {
+          ...o,
+          text: prefix + o.text,
+          mentions: [{ pos: 0, uid: tagUid, len: label.length }, ...(o.mentions ?? []).map((m) => ({ ...m, pos: m.pos + prefix.length }))],
+        };
+      }
+    }
+    if (o.replyToMessageId && !o.quoteMessageId && (style === "quote" || style === "both")) o = { ...o, quoteMessageId: o.replyToMessageId };
   }
 
   let quoteRaw: TMessage | null = null;

@@ -68,13 +68,13 @@ Máy dev hiện tại: cổng 3000 bị project khác chiếm, nên `.env` dùng
 - `updateGroupSettings` của zca-js ghi đè TOÀN BỘ cài đặt nhóm => luôn trộn với `groupInfo().setting` hiện tại trước khi gọi.
 - zca-js "exports" chỉ có "." => không `require.resolve("zca-js/package.json")`; dò ngược từ entry chính.
 - Giới hạn trả lời tự động (`autoReply.*`, policy `maxRepliesPerHour`): 0 = không giới hạn (mặc định). Hết quota Gemini (HTTP 429) => `quotaAlert` báo quản trị viên (1 lần/10 phút). `checkSendRate` 30 tin/phút/tài khoản vẫn giữ để chống Zalo khóa tài khoản.
-- Tag người hỏi: `sendToConversation({ tagUserId })` – chỉ nhóm, không tag tài khoản BOT, không áp dụng khi gửi file; thêm `@Tên ` vào đầu và dời `pos` các mention khác. Tên lấy từ tin gần nhất của người đó trong nhóm, rồi danh bạ. AI (`deliver`) truyền `senderId`; duyệt (approvals) lấy người gửi tin gốc từ `sourceMessageIds`.
+- Tag người hỏi: `sendToConversation({ tagUserId })` – chỉ nhóm, không tag tài khoản BOT, không áp dụng khi gửi file; thêm `@Tên ` vào đầu và dời `pos` các mention khác. Tên lấy từ tin gần nhất của người đó trong nhóm, rồi danh bạ. AI (`deliver`) truyền `senderId`; duyệt (approvals) lấy người gửi tin gốc từ `sourceMessageIds`. Cài đặt `groupReplyStyle` (tag/quote/both/none, mặc định both) quyết định tag và/hoặc quote tin gốc (`replyToMessageId`). Luôn `stripLeadingTags` để bỏ "@Tên" AI tự viết (AI bắt chước tiền tố tag trong lịch sử => tag lặp "@A @A @A"); `ai.engine` cũng bỏ tiền tố này khỏi tin BOT trong lịch sử.
 - `os.loadavg()` luôn trả 0 trên Windows, nên CPU được tự lấy mẫu (`recovery/health.ts`).
 - Query `$or: []` rỗng gây lỗi MongoDB. Phải kiểm tra mảng rỗng trước.
 
 ## Bàn giao (2026-11-29)
 
-**Trạng thái:** typecheck + build sạch, `npm test` 78/78 (8 file). Đã chạy thật: đăng nhập QR (zca-js 2.4.0), realtime, thả ⚡ (`/-li` xác nhận là tia chớp). Chưa kiểm thử trên Zalo thật: Group Guardian (kick/ban/xóa tin/duyệt), đa số API Toolkit, ảnh nhạy cảm (Gemini Vision), ảnh xem trước từ file ở CDN thật.
+**Trạng thái:** typecheck + build sạch, `npm test` 85/85 (9 file). Đã chạy thật: đăng nhập QR (zca-js 2.4.0), realtime, thả ⚡ (`/-li` xác nhận là tia chớp). Chưa kiểm thử trên Zalo thật: Group Guardian (kick/ban/xóa tin/duyệt), đa số API Toolkit, ảnh nhạy cảm (Gemini Vision), ảnh xem trước từ file ở CDN thật.
 
 **Độ phủ zca-js 2.4.0:** 169/174 API (37 có giao diện riêng + Toolkit). Không phơi ra: `custom`, `getCookie`, `logout` (quản lý qua trang Tài khoản), `lostFocus`, `syncMessages`. Danh sách cập nhật tự động tại Dashboard → Group Guardian → "Giới hạn zca-js" hoặc `GET /api/guardian/capabilities`.
 

@@ -72,3 +72,13 @@ export function truncate(s: string, max: number): string {
 export function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+/** Bỏ các "@Tên" lặp lại ở đầu tin (AI hay bắt chước tiền tố tag trong lịch sử) */
+export function stripLeadingTags(text: string, names: string[]): string {
+  const labels = [...new Set(names.map((n) => n.replace(/\s+/g, " ").trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (!labels.length) return text;
+  const esc = labels.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const re = new RegExp(`^(?:\\s*@(?:${esc})[\\s,:;!.-]*)+`, "u");
+  const out = text.replace(re, "");
+  return out.trim() ? out.trimStart() : text;
+}

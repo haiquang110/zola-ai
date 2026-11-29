@@ -139,6 +139,7 @@ interface Settings {
   defaultPersonaId: string | null;
   workingHours: { start: string; end: string; days: number[] };
   syncContactsOnLogin: boolean;
+  groupReplyStyle: "tag" | "quote" | "both" | "none";
 }
 
 export function SettingsForm({ fields }: { fields: (keyof Settings)[] }) {
@@ -177,6 +178,20 @@ export function SettingsForm({ fields }: { fields: (keyof Settings)[] }) {
               value={f.defaultPersonaId ?? "__none"}
               onValueChange={(v) => setF({ ...f, defaultPersonaId: v === "__none" ? null : v })}
               options={[{ value: "__none", label: "Persona có đánh dấu mặc định / tích hợp sẵn" }, ...(personas.data?.items ?? []).map((p) => ({ value: p.id, label: p.name }))]}
+            />
+          </Field>
+        )}
+        {fields.includes("groupReplyStyle") && (
+          <Field label="Cách BOT trả lời trong nhóm" hint="Tag @tên người hỏi và/hoặc trả lời (quote) đúng tin nhắn của họ">
+            <Select
+              value={f.groupReplyStyle}
+              onValueChange={(v) => setF({ ...f, groupReplyStyle: v as Settings["groupReplyStyle"] })}
+              options={[
+                { value: "both", label: "Tag @tên + trả lời tin nhắn" },
+                { value: "quote", label: "Chỉ trả lời (quote) tin nhắn" },
+                { value: "tag", label: "Chỉ tag @tên" },
+                { value: "none", label: "Không tag, không quote" },
+              ]}
             />
           </Field>
         )}
@@ -308,7 +323,7 @@ export default function AiSettingsPage() {
           <CardTitle>Tham số AI</CardTitle>
         </CardHeader>
         <CardContent>
-          <SettingsForm fields={["debounceMs", "contextMessages", "maxReplyChars", "summaryEvery", "defaultPersonaId", "autoReply", "sensitiveKeywords", "redactSensitive", "approvalExpireHours"]} />
+          <SettingsForm fields={["debounceMs", "contextMessages", "maxReplyChars", "summaryEvery", "defaultPersonaId", "groupReplyStyle", "autoReply", "sensitiveKeywords", "redactSensitive", "approvalExpireHours"]} />
         </CardContent>
       </Card>
       {edit && <ProviderDialog initial={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
